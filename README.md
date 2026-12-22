@@ -10,11 +10,11 @@ evidence, and proposes a fix that a person approves.
 It is specific to GPU and ML jobs, measured on a labelled benchmark, and built to report accuracy, time, cost and
 GPU energy per incident on self-served open models.
 
-**Status:** the system works end to end and was tested with a real open model in three versions, on 19 and 20 December
-2026. Its strongest result is caution: with the same model, tools and categories, version 3 passed on a wrong answer in
-**1.1%** of runs, against **20.4%** for HolmesGPT (19.4 points fewer, 95% interval 8.6 to 31.2, permutation test
-p = 0.004). Its lead in accuracy is suggestive, not established, and keyword rules written by the same author do as well
-on our cases. **On logs from another project, 12.7% of its answers are wrong and passed on**, so a person must check
+**Status:** the system works end to end and was tested with a real open model in three versions, from 19 to 22 December
+2026. Its strongest result is caution: with the same model, tools, categories and guidance, run side by side, version 3
+passed on a wrong answer in **0.0%** of runs, against **17.2%** for HolmesGPT (17.2 points fewer, 95% interval 6.5 to
+29.0, permutation test p = 0.007). Its lead in accuracy is not established, and keyword rules written by the same
+author score higher on our cases. **On logs from another project, 12.7% of its answers are wrong and passed on**, so a person must check
 every diagnosis.
 
 ## Results
@@ -22,33 +22,40 @@ every diagnosis.
 Qwen2.5-14B-Instruct on one NVIDIA L40S, 31 cases, each three times, four incidents at a time. The same categories,
 model and tools for every system.
 
-| | Version 3, team | Version 3, one agent | Version 3, no verifier | HolmesGPT 0.50.0 | Keyword rules² |
-| --- | --- | --- | --- | --- | --- |
-| Right cause, first answer | 89.2% | 76.3% | 94.6% | 74.2% | 93.5% |
-| Right, and accepted without a person | 80.6% | 69.9% | 89.2% | 74.2% | 87.1% |
-| Right cause in the top three | 97.8% | 91.4% | 97.8% | 84.9% | 93.5% |
-| Wrong, and not escalated | 1.1% | 12.9% | 4.3% | 20.4%¹ | 0.0% |
-| Evidence precision | 80.4% | 72.6% | 71.6% | not measured | not comparable |
-| Time to diagnosis, median / p95 | 55.9 s / 145.3 s | 22.9 s / 111.4 s | 44.4 s / 58.8 s | 9.6 s / 117.1 s | under 1 s |
-| Tokens per incident | 33,932 | 13,269 | 22,758 | 16,234 | none |
-| Cost per incident, at $1.55 per GPU hour | $0.0082 | $0.0048 | $0.0057 | $0.0054 | none |
-| GPU energy per incident | 5,474 J | 3,072 J | 3,833 J | 3,769 J | none |
-| Run ID | `20261220-170051-vllm-b455c7` | `20261220-173033-vllm-single-agent-0ff84b` | `20261220-174800-vllm-no-verifier-810c4f` | `20261220-170220-holmesgpt-b455c7` | `20261219-225432-default-4b996c` |
+| | Version 3, team | Version 3, team, run again¹ | Version 3, one agent | Version 3, no verifier | HolmesGPT 0.50.0¹ | Keyword rules² |
+| --- | --- | --- | --- | --- | --- | --- |
+| Right cause, first answer | 89.2% | 86.0% | 76.3% | 94.6% | 77.4% | 93.5% |
+| Right, and accepted without a person | 80.6% | 71.0% | 69.9% | 89.2% | 77.4% | 87.1% |
+| Right cause in the top three | 97.8% | 98.9% | 91.4% | 97.8% | 82.8% | 93.5% |
+| Wrong, and not escalated | 1.1% | 0.0% | 12.9% | 4.3% | 17.2% | 0.0% |
+| Evidence precision | 80.4% | 76.5% | 72.6% | 71.6% | not measured | not comparable |
+| Time to diagnosis, median / p95 | 55.9 s / 145.3 s | 58.4 s / 161.1 s | 22.9 s / 111.4 s | 44.4 s / 58.8 s | 22.8 s / 163.0 s | under 1 s |
+| Tokens per incident | 33,932 | 37,702 | 13,269 | 22,758 | 17,923 | none |
+| Cost per incident, at $1.55 per GPU hour | $0.0082 | $0.0089 | $0.0048 | $0.0057 | $0.0082 | none |
+| GPU energy per incident | 5,474 J | 5,958 J | 3,072 J | 3,833 J | 5,286 J | none |
+| Run ID | `20261220-170051-vllm-b455c7` | `20261222-152721-vllm-7874dd` | `20261220-173033-vllm-single-agent-0ff84b` | `20261220-174800-vllm-no-verifier-810c4f` | `20261222-152722-holmesgpt-7874dd` | `20261219-225432-default-4b996c` |
 
-- **The team passes on far fewer wrong answers than HolmesGPT**: 1.1% against 20.4% (p = 0.004). It is right 15.1
-  points more often (95% interval 1.1 to 30.1), but only 10 of the 31 cases differ and the permutation test gives
-  p = 0.09. It is about six times slower and costs half as much again.
+- **The team passes on far fewer wrong answers than HolmesGPT**: run side by side, 0.0% against 17.2% (17.2 points
+  fewer, 95% interval 6.5 to 29.0, p = 0.007). Against the first team run the gap is 16.1 points (5.4 to 29.0,
+  p = 0.02).
+- **Its lead in right answers is not established**: 86.0% against 77.4% (8.6 points, interval -7.5 to 23.7,
+  p = 0.37). Because the team escalates more, HolmesGPT gives more right answers without a person (77.4% against
+  71.0%, also within chance). The team takes about 2.5 times as long at the median and costs about the same.
+- **Running the team again changed nothing beyond chance**: 3.2 points fewer right (p = 0.56) and 1.1 points fewer
+  wrong answers passed on.
 - **The team beats one agent** by 12.9 points (1.1 to 25.8, p = 0.09) with the same prompts. Against the best single
   agent we measured, in version 2, the lead is 6.5 points, which is within chance.
 - **Keyword rules score higher (93.5%, and 87.1% right without a person)**, though their author also wrote 26 of the 31
   cases. Running the rules first and the agents only when the rules find nothing is the obvious next design.
-- **HolmesGPT saw less guidance than our agents.** Our harness gave it the list of categories but cut off the paragraph
-  after it, which says when `unknown` is the right answer. This is fixed; HolmesGPT has not been run again since.
+- **HolmesGPT now sees the same guidance as our agents**, including the paragraph that says when `unknown` is the right
+  answer. Earlier runs cut that paragraph off. With it, HolmesGPT passed on 17.2% instead of 20.4% and was right in 77.4%
+  instead of 74.2% of runs; both changes are within chance.
 - Intervals and p values come from `bench/harness/stats.py`; see [Repeating the evaluation](docs/evaluation.md).
 - Cost counts the GPU time each incident used. A GPU kept for ClusterTriage alone costs about $1,130 a month at $1.55 per hour.
 
-¹ The HolmesGPT report pages show 25.8% here (54.5% on the hard cases), because they also count its wrong `unknown`
-answers. The tables leave out `unknown` answers for every system, since an `unknown` is handed to a person.
+¹ Run side by side on 22 December 2026 with version 0.3.1 and the same prompts as the first team run. Earlier HolmesGPT
+runs saw less guidance; see the third point above. Their report pages also counted a wrong `unknown` as passed on; the
+tables leave out `unknown` answers for every system, since an `unknown` is handed to a person.
 
 ² Regular expressions over the log text, no language model. Their author also wrote 26 of the 31 cases, so they show
 how far simple rules go on these cases, not how they would do on a new cluster.
@@ -85,25 +92,26 @@ Run IDs, in the order of the table: `20261220-165901-gpualert3-vllm-e2f36c`, `20
 Eleven cases where no log line names the cause, the words point to a wrong cause, or the cause is not in our list.
 They were written after version 3 was frozen, so no version was tuned on them. The same author wrote the keyword rules.
 
-| 11 hard cases, three runs each | Version 3, team | Version 3, one agent | Version 3, no verifier | Version 2, team | HolmesGPT | Keyword rules |
-| --- | --- | --- | --- | --- | --- | --- |
-| Right cause, first answer | 69.7% | 54.5% | 81.8% | 72.7% | 45.5% | 63.6% |
-| Right cause in the top three | 90.9% | 75.8% | 87.9% | 72.7% | 63.6% | 63.6% |
-| Wrong, and not escalated | **3.0%** | 12.1% | 15.2% | 15.2% | 36.4% | 0.0% |
-| Cause in our list: right (of 21) | 12 | 10 | 18 | 15 | 9 | 9 |
-| Cause not in our list: `unknown` (of 12) | 11 | 8 | 9 | 9 | 6 | 12 |
-| Time to diagnosis, median | 74.5 s | 40.7 s | 46.8 s | 67.0 s | 10.1 s | not measured |
-| Cost per incident, at $1.55 per GPU hour | $0.0115 | $0.0074 | $0.0056 | $0.0102 | $0.0084 | not measured |
+| 11 hard cases, three runs each | Version 3, team | Version 3, team, run again¹ | Version 3, one agent | Version 3, no verifier | Version 2, team | HolmesGPT¹ | Keyword rules |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Right cause, first answer | 69.7% | 60.6% | 54.5% | 81.8% | 72.7% | 48.5% | 63.6% |
+| Right cause in the top three | 90.9% | 78.8% | 75.8% | 87.9% | 72.7% | 57.6% | 63.6% |
+| Wrong, and not escalated | **3.0%** | 12.1% | 12.1% | 15.2% | 15.2% | 24.2% | 0.0% |
+| Cause in our list: right (of 21) | 12 | 10 | 10 | 18 | 15 | 7 | 9 |
+| Cause not in our list: `unknown` (of 12) | 11 | 10 | 8 | 9 | 9 | 9 | 12 |
+| Time to diagnosis, median | 74.5 s | 58.6 s | 40.7 s | 46.8 s | 67.0 s | 39.3 s | not measured |
+| Cost per incident, at $1.55 per GPU hour | $0.0115 | $0.0097 | $0.0074 | $0.0056 | $0.0102 | $0.0112 | not measured |
 
-- **Version 3 is the most careful:** 1 wrong answer passed on in 33 runs. It pays with `unknown` for many real causes.
+- **Version 3 is the most careful model-based system:** 1 wrong answer passed on in 33 runs, and 4 when run again. It
+  pays with `unknown` for many real causes.
 - **Without the verifier it finds more causes** (81.8%) and passes on five times as many wrong answers: the same trade as
   on outside logs.
-- With 11 cases, none of the differences in right answers is larger than chance. Version 3 passes on fewer wrong answers
-  than HolmesGPT by 33.3 points (interval 9.1 to 60.6), but with 4 cases that differ the permutation test gives p = 0.13.
+- With 11 cases, none of the differences is larger than chance. Run side by side with HolmesGPT, version 3 passed on
+  12.1 points fewer wrong answers (interval -9.1 to 36.4, p = 0.50) and was right 12.1 points more often (p = 0.58).
 
-Run IDs, in this order: `20261220-231117-hard-vllm-b455c7`, `20261220-232607-hard-vllm-single-agent-0ff84b`,
-`20261220-233544-hard-vllm-no-verifier-810c4f`, `20261220-234307-hard-vllm-v2-99481f`, `20261220-231143-holmesgpt-hard-b455c7`,
-`20261220-235743-hard-default-6ba983`.
+Run IDs, in this order: `20261220-231117-hard-vllm-b455c7`, `20261222-153222-hard-vllm-7874dd`,
+`20261220-232607-hard-vllm-single-agent-0ff84b`, `20261220-233544-hard-vllm-no-verifier-810c4f`,
+`20261220-234307-hard-vllm-v2-99481f`, `20261222-153256-holmesgpt-hard-7874dd`, `20261220-235743-hard-default-6ba983`.
 
 ### Three versions
 
@@ -161,10 +169,10 @@ clearest gain is the verifier: without it, wrong answers that are passed on rise
 ## Comparison and related work
 
 The evaluation runs [HolmesGPT](https://github.com/HolmesGPT/holmesgpt) 0.50.0 on the same cases, with the same
-model, the same 18 read-only tools, the same categories and the same metering. It was right in 74.2% to 75.3% of the
-runs, whichever version of the categories it was given. It scored higher than our version 1 and lower than versions 2 and 3. It has no
-step that holds back a doubtful answer, so about one answer in five was wrong and looked like any other. It is
-also much faster. It was not run on the outside logs.
+model, the same 18 read-only tools, the same categories and guidance and the same metering. It was right in 74.2% to
+77.4% of the runs, whichever version of the categories it was given. It scored higher than our version 1 and lower than
+versions 2 and 3, though not by more than chance. It has no step that holds back a doubtful answer, so about one answer
+in six was wrong and looked like any other. It is also faster. It was not run on the outside logs.
 
 | System | Difference |
 | --- | --- |

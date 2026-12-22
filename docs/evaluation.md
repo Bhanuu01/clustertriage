@@ -59,6 +59,6 @@ that price, whatever the number of incidents.
 
 ## Not yet measured
 
-- HolmesGPT on the outside logs, and HolmesGPT with the full category guidance (see the note in the README).
+- HolmesGPT on the outside logs.
 - A hosted model against the self-served one.
 - Summary quality, judged by people or by a model.

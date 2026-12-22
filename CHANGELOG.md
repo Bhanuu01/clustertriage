@@ -12,6 +12,11 @@
 - `notify.sh` reads `/etc/clustertriage/notify.env`.
 - The logger, tracer and trace attributes use the new name. Prometheus metric names have no product prefix and are unchanged.
 
+**Results.** HolmesGPT was run again with the full category guidance, side by side with the team on the same node
+(runs `…-7874dd`). The team still passes on far fewer wrong answers on the 31 cases: 0.0% against 17.2% (p = 0.007). Its
+lead in right answers (86.0% against 77.4%) and everything on the 11 hard cases are within chance. The README and
+`docs/PROJECT.md` show the new runs, and the caveat that HolmesGPT had not been run again is gone.
+
 **Not renamed.** Prompt versions v1 to v3 and the files in `reports/` keep their old names, because they are the
 recorded inputs and outputs of the published results.
 

@@ -503,6 +503,31 @@ Differences between the version 3 team and the others, with 95% intervals from r
 Nine of the ten wrong first answers are `unknown` and went to a person. The tenth is `UNK-01`, accepted as a driver
 mismatch. The intervals are not corrected for the number of comparisons.
 
+#### HolmesGPT with the full guidance, run side by side (22 December)
+
+The runs above gave HolmesGPT the list of categories but cut off the paragraph after it, which says when `unknown` is
+right. Version 0.3.1 fixed that. Both systems were then run again on the same node at the same time, with the
+version 3 prompts. The README tables show these runs.
+
+| | Team, 31 cases | HolmesGPT, 31 cases | Team, 11 hard cases | HolmesGPT, 11 hard cases |
+| --- | --- | --- | --- | --- |
+| Right cause, first answer | 86.0% | 77.4% | 60.6% | 48.5% |
+| Right, and accepted without a person | 71.0% | 77.4% | 21.2% | 48.5% |
+| Right cause in the top three | 98.9% | 82.8% | 78.8% | 57.6% |
+| Wrong, and not escalated | 0.0% | 17.2% | 12.1% | 24.2% |
+| Time to diagnosis, median | 58.4 s | 22.8 s | 58.6 s | 39.3 s |
+| Cost per incident, at $1.55 per GPU hour | $0.0089 | $0.0082 | $0.0097 | $0.0112 |
+| Run ID | `20261222-152721-vllm-7874dd` | `20261222-152722-holmesgpt-7874dd` | `20261222-153222-hard-vllm-7874dd` | `20261222-153256-holmesgpt-hard-7874dd` |
+
+| Team against HolmesGPT | Right | Wrong and passed on |
+| --- | --- | --- |
+| 31 cases | +8.6 points (-7.5 to +23.7), p = 0.37 | -17.2 (-29.0 to -6.5), p = 0.007 |
+| 11 hard cases | +12.1 (-18.2 to +39.4), p = 0.58 | -12.1 (-36.4 to +9.1), p = 0.50 |
+
+The full guidance changed HolmesGPT by less than chance: on the 31 cases +3.2 points right and -3.2 points wrong and
+passed on. The team's second run differs from its first by less than chance as well: on the 31 cases -3.2 points right
+(p = 0.56), on the hard cases -9.1 points right and +9.1 points wrong and passed on (p = 0.73 and 0.75).
+
 #### Outside logs, third sample
 
 150 GPUAlert logs that no version had seen, though the version 3 changes followed failures of the same types in an earlier sample. Most are synthetic or produced by injecting faults. The prompts were frozen first. All systems got the same logs, without the
