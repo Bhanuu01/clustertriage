@@ -1,0 +1,12 @@
+# Used by CI to render and validate the chart.
+fakes: true
+config:
+  gateway:
+    backends: {mock: {base_url: "http://mock-llm:8100/v1", kind: mock}}
+    models: {mock: {backend: mock, model_id: mock-rules-v1}}
+    routes: {default: mock}
+worker: {autoscale: true}
+ingress: {enabled: true}
+watcher: {enabled: true, selector: "app=vllm"}
+nodeAgent: {enabled: true}
+mcp: {logsVolume: {nfs: {server: nfs.example.org, path: /logs}}}

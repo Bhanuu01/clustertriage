@@ -1,0 +1,8 @@
+prompts_version: v3  # the version the published results were measured with
+# Offline evaluation with the keyword mock. Validates the pipeline; says nothing about a real model.
+gateway:
+  backends:
+    mock: {base_url: "inproc://mock", kind: mock, max_concurrency: 32}
+  models:
+    mock: {backend: mock, model_id: mock-rules-v1}
+  routes: {default: mock}

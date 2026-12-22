@@ -1,0 +1,4 @@
+# The server must run with --no-enable-prefix-caching. The label below only gives the run its own hash.
+extends: vllm.yaml
+prompts_version: v3  # the version the published results were measured with
+label: prefix-caching-off

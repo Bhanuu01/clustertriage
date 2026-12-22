@@ -1,0 +1,16 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+*.db
+*.sqlite
+/var/
+# Slurm job output. Untracked files would mark every report as made from modified code.
+*.out
+*.egg-info/
+dist/

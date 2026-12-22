@@ -1,0 +1,3 @@
+extends: default.yaml
+prompts_version: v3  # the version the published results were measured with
+pipeline: {mode: single}
