@@ -52,19 +52,16 @@ jobs:
   image:
     needs: [quality, secrets, stack, chart]
     runs-on: ubuntu-latest
-    permissions: {contents: write, packages: write}
+    permissions: {contents: write}
     steps:
       - uses: actions/checkout@v5
-      - run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}" >> "$GITHUB_ENV"
+      # The image is built and scanned but not published; add a `docker push` step once a registry is chosen.
+      - run: echo "IMAGE=clustertriage:${GITHUB_SHA}" >> "$GITHUB_ENV"
       - run: docker build -f deploy/docker/Dockerfile -t "$IMAGE" .
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with: {image-ref: "${{ env.IMAGE }}", severity: "CRITICAL,HIGH", ignore-unfixed: true, exit-code: "1"}
       - uses: anchore/sbom-action@v0
         with: {image: "${{ env.IMAGE }}", output-file: sbom.spdx.json}
-      - if: github.event_name == 'push'
-        run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker push "$IMAGE"
       - uses: azure/setup-helm@v4
         if: startsWith(github.ref, 'refs/tags/v')
       - if: startsWith(github.ref, 'refs/tags/v')

@@ -10,6 +10,7 @@
 - The Helm chart is now `deploy/helm/clustertriage`.
 - The Docker image is now `clustertriage`, and the compose project and its Postgres user and database are too.
 - `notify.sh` reads `/etc/clustertriage/notify.env`.
+- CI builds and scans the Docker image but no longer publishes it to the GitHub container registry.
 - The logger, tracer and trace attributes use the new name. Prometheus metric names have no product prefix and are unchanged.
 
 **Results.** HolmesGPT was run again with the full category guidance, side by side with the team on the same node
