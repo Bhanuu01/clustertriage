@@ -506,8 +506,8 @@ mismatch. The intervals are not corrected for the number of comparisons.
 #### HolmesGPT with the full guidance, run side by side (22 December)
 
 The runs above gave HolmesGPT the list of categories but cut off the paragraph after it, which says when `unknown` is
-right. Version 0.3.1 fixed that. Both systems were then run again on the same node at the same time, with the
-version 3 prompts. The README tables show these runs.
+right. Version 0.3.1 fixed that. Both systems were then run again at the same time on identical L40S nodes (the hard
+cases on one node), with the version 3 prompts. The README tables show these runs.
 
 | | Team, 31 cases | HolmesGPT, 31 cases | Team, 11 hard cases | HolmesGPT, 11 hard cases |
 | --- | --- | --- | --- | --- |

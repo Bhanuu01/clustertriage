@@ -1,33 +1,100 @@
 # ClusterTriage
 
-ClusterTriage investigates failed or slow GPU training and inference jobs, finds the root cause with cited
-evidence, and proposes a fix that a person approves.
+**Root-cause analysis for failed and slow GPU jobs, with cited evidence and a verifier that says "I don't know"
+instead of guessing.**
 
-![The web page: incidents arrive, a diagnosis cites its evidence, a person approves the fix](docs/img/demo.gif)
+When a training or inference job fails on a GPU cluster, someone has to read the logs, metrics, job script and library
+versions to find out why. ClusterTriage does that reading. It takes an incident from Slurm, Kubernetes, Alertmanager
+or its API and investigates it with a team of specialist agents. It then names one of 15 root-cause categories and cites
+the log lines and metrics behind it. A separate verifier checks that evidence before anyone sees the answer. The fix it
+proposes runs only after a person approves it.
 
-*The demo runs on recorded cases with the stand-in keyword model, not a language model.*
+It runs on a self-served open model. Every incident is metered for time, tokens, cost and GPU energy.
 
-It is specific to GPU and ML jobs, measured on a labelled benchmark, and built to report accuracy, time, cost and
-GPU energy per incident on self-served open models.
+## Results at a glance
 
-**Status:** the system works end to end and was tested with a real open model in three versions, from 19 to 22 December
-2026. Its strongest result is caution: with the same model, tools, categories and guidance, run side by side, version 3
-passed on a wrong answer in **0.0%** of runs, against **17.2%** for HolmesGPT (17.2 points fewer, 95% interval 6.5 to
-29.0, permutation test p = 0.007). Its lead in accuracy is not established, and keyword rules written by the same
-author score higher on our cases. **On logs from another project, 12.7% of its answers are wrong and passed on**, so a person must check
-every diagnosis.
+Measured with Qwen2.5-14B-Instruct on one NVIDIA L40S. Every system gets the same model, the same 18 read-only tools,
+the same categories and the same guidance. Each case runs three times. Intervals are 95% bootstrap intervals over
+cases, and p values come from a paired permutation test.
 
-## Results
+| | Result | Evidence |
+| --- | --- | --- |
+| **Wrong answers passed on, against HolmesGPT** | **0 of 93 runs, against 17.2% for HolmesGPT** | 17.2 points fewer (interval 6.5 to 29.0), p = 0.007. Both run at the same time on identical nodes |
+| **When it answers, it is right** | **75 of 76 and 66 of 66 accepted answers correct** | Two separate runs of the 31 benchmark cases. Everything else went to a person |
+| **The verifier halves wrong answers on unseen logs** | **12.7% passed on with it, 24.0% without** | 150 logs from another project. 11.3 points fewer (4.7 to 18.7), p = 0.016 counting by failure type |
+| **Right cause in its top three** | **97.8% and 98.9%** | Two runs of the 31 cases. HolmesGPT: 82.8% |
+| **Never acted on its own** | **0 unsafe actions in 41 runs** | The action policy blocked 346 unsafe proposals. Every action needs a person's approval |
+| **Cheap to run** | **about 1 cent and 6 kJ of GPU energy per incident** | $0.0082 to $0.0089 per incident on the 31 cases, at $1.55 per L40S hour |
 
-Qwen2.5-14B-Instruct on one NVIDIA L40S, 31 cases, each three times, four incidents at a time. The same categories,
-model and tools for every system.
+Every number above comes from a report in [reports/](reports/). The run IDs are listed under
+[Detailed results](#detailed-results).
+
+### What these results do not show
+
+Reading the limits next to the results is part of the claim:
+
+- **It is not proven more accurate than HolmesGPT.** It is right in 86.0% of runs against 77.4% (p = 0.37). Its
+  advantage is caution: it escalates what it cannot support. HolmesGPT is also faster, with a median of 23 s against 58 s.
+- **The benchmark has one author.** Keyword rules by the same author score 93.5% on its 31 cases. That is why we also
+  measure on [150 logs we did not write](#logs-that-we-did-not-write) and on [11 hard cases](#harder-cases) written
+  after the prompts were frozen. On the hard cases, the rules drop to 63.6%.
+- **A person still has to check.** On the outside logs, about one accepted answer in three is wrong. ClusterTriage is
+  built for human approval, not for running fixes unattended.
+- **It has not met a live cluster yet.** The Slurm, Prometheus and Kubernetes backends are tested against recorded
+  replies, and approved actions go to a recorder that changes nothing.
+
+## Why the numbers can be trusted
+
+- **Same conditions for every system.** HolmesGPT 0.50.0 gets our model, our 18 read-only tools and our categories,
+  with its own tools switched off. In the final comparison, both systems started at the same moment on identical
+  L40S nodes.
+- **Statistics that respect the data.** Repeats of one case are not independent, so each case is one unit. Outside logs
+  are grouped by failure type. One command reproduces every interval:
+  `uv run python -m bench.harness.stats A.json B.json --metric passed_wrong`.
+- **Nothing hidden.** Every report is in the repository, with its git SHA, config hash and the hash of every prompt.
+  Runs that do not count are kept, each with its reason, in [reports/discarded/](reports/discarded/).
+- **Held-out data.** The hard cases were written after version 3 was frozen. The outside logs come from another project.
+  15 of the 31 cases were held back during development.
+
+## How it works
+
+![Architecture: sources, API, orchestrator with supervisor, four specialists, diagnosis and verifier, then a proposed fix that a person approves](docs/img/architecture.svg)
+
+1. An incident arrives from Slurm, Kubernetes, Alertmanager, the API or the command line.
+2. A supervisor plans the investigation. Log, metrics, configuration and knowledge specialists collect evidence with
+   read-only tools.
+3. The diagnosis names a category, a summary, a confidence and the alternatives considered. It cites evidence by label;
+   the model cannot write evidence itself.
+4. The verifier reads the cited evidence again and tries to find fault. If it is not convinced, the answer is `unknown`
+   and the incident goes to a person.
+5. A fix is proposed from a list of four actions, limited to the job in question. Nothing runs until a person approves.
+
+It comes as one Docker Compose stack for a laptop, a Helm chart for Kubernetes, and Slurm scripts for running the model
+with vLLM on a GPU node.
+
+## Quick start
+
+Needs Docker, Python 3.12 and [uv](https://docs.astral.sh/uv/). No GPU.
+
+```bash
+make install
+make demo        # Windows: .\make.ps1 demo
+```
+
+This starts the whole system with recorded failures and a stand-in model, submits three incidents and opens the web
+page. Sign in with `CLUSTERTRIAGE_API_KEY` from the generated `.env` file. `make eval` runs the benchmark, and
+[Repeating the evaluation](docs/evaluation.md) explains how to run it against a real model on a GPU cluster.
+
+## Detailed results
+
+### The 31 benchmark cases
 
 | | Version 3, team | Version 3, team, run again¹ | Version 3, one agent | Version 3, no verifier | HolmesGPT 0.50.0¹ | Keyword rules² |
 | --- | --- | --- | --- | --- | --- | --- |
 | Right cause, first answer | 89.2% | 86.0% | 76.3% | 94.6% | 77.4% | 93.5% |
 | Right, and accepted without a person | 80.6% | 71.0% | 69.9% | 89.2% | 77.4% | 87.1% |
 | Right cause in the top three | 97.8% | 98.9% | 91.4% | 97.8% | 82.8% | 93.5% |
-| Wrong, and not escalated | 1.1% | 0.0% | 12.9% | 4.3% | 17.2% | 0.0% |
+| **Wrong, and not escalated** | **1.1%** | **0.0%** | 12.9% | 4.3% | 17.2% | 0.0% |
 | Evidence precision | 80.4% | 76.5% | 72.6% | 71.6% | not measured | not comparable |
 | Time to diagnosis, median / p95 | 55.9 s / 145.3 s | 58.4 s / 161.1 s | 22.9 s / 111.4 s | 44.4 s / 58.8 s | 22.8 s / 163.0 s | under 1 s |
 | Tokens per incident | 33,932 | 37,702 | 13,269 | 22,758 | 17,923 | none |
@@ -35,36 +102,30 @@ model and tools for every system.
 | GPU energy per incident | 5,474 J | 5,958 J | 3,072 J | 3,833 J | 5,286 J | none |
 | Run ID | `20261220-170051-vllm-b455c7` | `20261222-152721-vllm-7874dd` | `20261220-173033-vllm-single-agent-0ff84b` | `20261220-174800-vllm-no-verifier-810c4f` | `20261222-152722-holmesgpt-7874dd` | `20261219-225432-default-4b996c` |
 
-- **The team passes on far fewer wrong answers than HolmesGPT**: run side by side, 0.0% against 17.2% (17.2 points
-  fewer, 95% interval 6.5 to 29.0, p = 0.007). Against the first team run the gap is 16.1 points (5.4 to 29.0,
-  p = 0.02).
-- **Its lead in right answers is not established**: 86.0% against 77.4% (8.6 points, interval -7.5 to 23.7,
-  p = 0.37). Because the team escalates more, HolmesGPT gives more right answers without a person (77.4% against
-  71.0%, also within chance). The team takes about 2.5 times as long at the median and costs about the same.
-- **Running the team again changed nothing beyond chance**: 3.2 points fewer right (p = 0.56) and 1.1 points fewer
-  wrong answers passed on.
-- **The team beats one agent** by 12.9 points (1.1 to 25.8, p = 0.09) with the same prompts. Against the best single
-  agent we measured, in version 2, the lead is 6.5 points, which is within chance.
-- **Keyword rules score higher (93.5%, and 87.1% right without a person)**, though their author also wrote 26 of the 31
-  cases. Running the rules first and the agents only when the rules find nothing is the obvious next design.
-- **HolmesGPT now sees the same guidance as our agents**, including the paragraph that says when `unknown` is the right
-  answer. Earlier runs cut that paragraph off. With it, HolmesGPT passed on 17.2% instead of 20.4% and was right in 77.4%
-  instead of 74.2% of runs; both changes are within chance.
-- Intervals and p values come from `bench/harness/stats.py`; see [Repeating the evaluation](docs/evaluation.md).
-- Cost counts the GPU time each incident used. A GPU kept for ClusterTriage alone costs about $1,130 a month at $1.55 per hour.
+- **Against HolmesGPT, run side by side:** 0.0% wrong answers passed on against 17.2% (interval 6.5 to 29.0 points,
+  p = 0.007). Against the first team run the gap is 16.1 points (5.4 to 29.0, p = 0.02). Right answers: 86.0%
+  against 77.4%, within chance (p = 0.37). The team escalates more, so HolmesGPT gives more right answers without a
+  person (77.4% against 71.0%, also within chance).
+- **Against one agent with the same prompts:** the team passes on 11.8 points fewer wrong answers (2.2 to 23.7,
+  p = 0.06) and is right 12.9 points more often (1.1 to 25.8, p = 0.09). Both lean the team's way, but neither is
+  established. The team costs 1.7 times as much.
+- **Without the verifier** it is right more often (94.6%) but passes on four times as many wrong answers.
+- **Repeatability:** running the team again changed it by less than chance (3.2 points fewer right, p = 0.56).
+- **Keyword rules** score 93.5%, but their author also wrote 26 of the 31 cases. Running the rules first and the agents
+  only when the rules find nothing is the obvious next design.
 
-¹ Run side by side on 22 December 2026 with version 0.3.1 and the same prompts as the first team run. Earlier HolmesGPT
-runs saw less guidance; see the third point above. Their report pages also counted a wrong `unknown` as passed on; the
-tables leave out `unknown` answers for every system, since an `unknown` is handed to a person.
+¹ Run at the same time on 22 December 2026, with the same prompts as the first team run. Earlier HolmesGPT runs were not
+given the paragraph that says when `unknown` is right; with it, HolmesGPT improved by less than chance (74.2% to 77.4%
+right, 20.4% to 17.2% passed on). An `unknown` is handed to a person, so it counts as escalated for every system.
 
-² Regular expressions over the log text, no language model. Their author also wrote 26 of the 31 cases, so they show
-how far simple rules go on these cases, not how they would do on a new cluster.
+² Regular expressions over the log text, no language model. They show how far simple rules go on cases written by the
+same person, not how they would do on a new cluster.
 
 ### Logs that we did not write
 
 150 logs from the evaluation set of another project, GPUAlert, mostly synthetic or produced by injecting faults. No
-version was tuned on these logs, but the changes in version 3 were made after reading failures of the same types in an
-earlier sample. The logs come ten to a failure type.
+version was tuned on them, though version 3 was changed after reading failures of the same types in an earlier sample.
+For 110 of the 150 the right answer is `unknown`, because the failure is not in our list.
 
 | | Right | Wrong and passed on | Right when accepted |
 | --- | --- | --- | --- |
@@ -76,12 +137,14 @@ earlier sample. The logs come ten to a failure type.
 | Always answering `unknown` | 73.3% | 0% | no answer accepted |
 | Keyword rules | 100.0% | 0% | 100.0% |
 
-- **Version 3 repairs most of the damage of version 2.** Wrong answers that are passed on fell by 9.3 points (interval
-  3.3 to 16.0). Counted by failure type rather than by log, the interval is 2.0 to 18.7 and p = 0.06.
-- **Answering `unknown` to everything scores 73.3%**, because most of these logs have no cause in our list. Compare
-  the systems on the last two columns.
-- **It is still not careful enough.** About one accepted answer in three is wrong, and version 1 passed on fewer.
-- For 110 of the 150 logs the right answer is `unknown`, because the failure is not in our list.
+- **The verifier is the clearest gain:** without it, wrong answers passed on rise from 12.7% to 24.0% (11.3 points,
+  4.7 to 18.7, p = 0.016 counting by failure type).
+- **Version 3 is right more often than answering `unknown` to everything** (+10.0 points, 0.7 to 19.3), which is the
+  baseline to beat here, and it passes on 9.3 points fewer wrong answers than version 2 (3.3 to 16.0).
+- **It is still not careful enough on unfamiliar logs:** about one accepted answer in three is wrong, and version 1
+  passed on fewer.
+- The keyword rules score 100% because they were written after reading these failure types, so they are no test of
+  generality here.
 
 Run IDs, in the order of the table: `20261220-165901-gpualert3-vllm-e2f36c`, `20261220-172331-gpualert3-vllm-v2-99481f`,
 `20261220-170012-gpualert3-vllm-b455c7`, `20261220-170146-gpualert3-vllm-single-agent-0ff84b`,
@@ -89,8 +152,8 @@ Run IDs, in the order of the table: `20261220-165901-gpualert3-vllm-e2f36c`, `20
 
 ### Harder cases
 
-Eleven cases where no log line names the cause, the words point to a wrong cause, or the cause is not in our list.
-They were written after version 3 was frozen, so no version was tuned on them. The same author wrote the keyword rules.
+Eleven cases where no log line names the cause, the words point to a wrong cause, or the cause is not in our list. They
+were written after version 3 was frozen.
 
 | 11 hard cases, three runs each | Version 3, team | Version 3, team, run again¹ | Version 3, one agent | Version 3, no verifier | Version 2, team | HolmesGPT¹ | Keyword rules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -102,12 +165,12 @@ They were written after version 3 was frozen, so no version was tuned on them. T
 | Time to diagnosis, median | 74.5 s | 58.6 s | 40.7 s | 46.8 s | 67.0 s | 39.3 s | not measured |
 | Cost per incident, at $1.55 per GPU hour | $0.0115 | $0.0097 | $0.0074 | $0.0056 | $0.0102 | $0.0112 | not measured |
 
-- **Version 3 is the most careful model-based system:** 1 wrong answer passed on in 33 runs, and 4 when run again. It
-  pays with `unknown` for many real causes.
-- **Without the verifier it finds more causes** (81.8%) and passes on five times as many wrong answers: the same trade as
-  on outside logs.
-- With 11 cases, none of the differences is larger than chance. Run side by side with HolmesGPT, version 3 passed on
-  12.1 points fewer wrong answers (interval -9.1 to 36.4, p = 0.50) and was right 12.1 points more often (p = 0.58).
+- **Version 3 passed on the fewest wrong answers of any model-based system:** 1 in 33 runs. Run again, it passed on 4,
+  as many as one agent and half as many as HolmesGPT (8). It pays with `unknown` for some real causes.
+- **Without the verifier it finds more causes** (81.8%) and passes on five times as many wrong answers: the same trade
+  as on the outside logs.
+- With 11 cases, no difference here is larger than chance. Against HolmesGPT, run side by side: 12.1 points fewer
+  wrong answers passed on (-9.1 to 36.4, p = 0.50), 12.1 points more right (p = 0.58).
 
 Run IDs, in this order: `20261220-231117-hard-vllm-b455c7`, `20261222-153222-hard-vllm-7874dd`,
 `20261220-232607-hard-vllm-single-agent-0ff84b`, `20261220-233544-hard-vllm-no-verifier-810c4f`,
@@ -127,28 +190,7 @@ Run IDs, in this order: `20261220-231117-hard-vllm-b455c7`, `20261222-153222-har
 | Run ID, our cases | `20261220-023508-vllm-e2f36c` | `20261220-035432-vllm-638598` | `20261220-170051-vllm-b455c7` |
 
 Version 3 says `unknown` more often, which costs some held-back cases. All tables, intervals and earlier runs are in
-[the project documentation](docs/PROJECT.md#16-benchmark-and-results), all reports in [reports/](reports/). Runs that do
-not count are kept with the reason in [reports/discarded/](reports/discarded/).
-
-## How it works
-
-![Architecture: sources, API, orchestrator with supervisor, four specialists, diagnosis and verifier, then a proposed fix that a person approves](docs/img/architecture.svg)
-
-- Agents have read-only tools. They cite evidence by label and cannot write it themselves.
-- The verifier reads the cited evidence again before a diagnosis is accepted.
-- Actions come from a list of four, apply only to the job in question, and need approval.
-
-## Quick start
-
-Needs Docker, Python 3.12 and [uv](https://docs.astral.sh/uv/). No GPU.
-
-```bash
-make install
-make demo        # Windows: .\make.ps1 demo
-```
-
-This starts the whole system with recorded failures and the mock model, submits three incidents and opens the web
-page. Sign in with `CLUSTERTRIAGE_API_KEY` from the generated `.env` file. `make eval` runs the benchmark.
+[the project documentation](docs/PROJECT.md#16-benchmark-and-results).
 
 ## Documentation
 
@@ -158,25 +200,14 @@ page. Sign in with `CLUSTERTRIAGE_API_KEY` from the generated `.env` file. `make
 | [Design decisions](docs/DECISIONS.md) | Why it is the way it is |
 | [Repeating the evaluation](docs/evaluation.md) | Running the benchmark, on a laptop or a GPU cluster, and comparing runs |
 | [GPU energy](docs/energy.md) | How joules per incident are measured |
+| [Security](SECURITY.md) | Reporting a security problem, and supported versions |
+| [Changelog](CHANGELOG.md) | What changed in each version |
 
-## Why several agents?
-
-Specialists keep prompts short and work in parallel, and a separate verifier can disagree with the author. Whether
-this beats one agent with all tools is an experiment, not a belief. In version 1 it did not. In version 3 the team is
-right more often on our cases, at 1.7 times the cost, and on outside logs its lead in accuracy is within chance. The
-clearest gain is the verifier: without it, wrong answers that are passed on rise from 12.7% to 24.0% on outside logs.
-
-## Comparison and related work
-
-The evaluation runs [HolmesGPT](https://github.com/HolmesGPT/holmesgpt) 0.50.0 on the same cases, with the same
-model, the same 18 read-only tools, the same categories and guidance and the same metering. It was right in 74.2% to
-77.4% of the runs, whichever version of the categories it was given. It scored higher than our version 1 and lower than
-versions 2 and 3, though not by more than chance. It has no step that holds back a doubtful answer, so about one answer
-in six was wrong and looked like any other. It is also faster. It was not run on the outside logs.
+## Related work
 
 | System | Difference |
 | --- | --- |
-| HolmesGPT, K8sGPT | General Kubernetes troubleshooting. ClusterTriage covers GPU and ML failures |
+| [HolmesGPT](https://github.com/HolmesGPT/holmesgpt), K8sGPT | General Kubernetes and cloud troubleshooting. ClusterTriage covers GPU and ML failures, and holds back answers it cannot support |
 | TSGuard, GPUAlert, AMD MaxText-Slurm | Closest in topic. ClusterTriage adds an open benchmark, a verifier and approved actions |
 
 More in [docs/related-work.md](docs/related-work.md).
